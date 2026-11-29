@@ -694,6 +694,11 @@ public class RegisterFrame extends JFrame {
     }
 
     private boolean validarDatosRegistro(String dni, String nombre, String apellido, String email, String password, String confirmPassword) {
+        return validarCamposObligatoriosYFormato(dni, nombre, apellido, email, password)
+            && validarContrasenas(password, confirmPassword);
+    }
+
+    private boolean validarCamposObligatoriosYFormato(String dni, String nombre, String apellido, String email, String password) {
         if (dni.isEmpty() || nombre.isEmpty() || apellido.isEmpty() || email.isEmpty() || password.isEmpty()) {
             showError("Complete todos los campos obligatorios");
             return false;
@@ -709,6 +714,10 @@ public class RegisterFrame extends JFrame {
             return false;
         }
 
+        return true;
+    }
+
+    private boolean validarContrasenas(String password, String confirmPassword) {
         if (password.length() < 4) {
             showError("La contraseña debe tener al menos 4 caracteres");
             return false;
