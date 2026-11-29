@@ -55,6 +55,9 @@ import com.bancamovil.utils.PDFExporter;
  * Panel para ver el historial completo de transacciones con Gráficos Integrados
  */
 public class HistoryPanel extends JPanel {
+
+    private static final String FILTRO_TODOS = "TODOS";
+
     private DashboardFrame dashboard;
     private Account cuenta;
     private TransactionDAO transactionDAO;
@@ -62,7 +65,7 @@ public class HistoryPanel extends JPanel {
     private DefaultTableModel tableModel;
     
     private List<Transaction> allTransactions;
-    private String currentFilter = "TODOS";
+    private String currentFilter = FILTRO_TODOS;
     private JPanel filterPanel;
     private JLabel lblTotalTransactions;
 
@@ -103,26 +106,38 @@ public class HistoryPanel extends JPanel {
     }
     
     private void initComponents() {
+        JPanel topPanel = crearPanelSuperior();
+        JScrollPane scrollPane = crearPanelTabla();
+        JPanel southContainer = crearPanelInferior();
         
-        // ---------------------------------------------------------
-        // 1. PANEL SUPERIOR (HEADER, STATS, FILTROS)
-        // ---------------------------------------------------------
+        add(topPanel, BorderLayout.NORTH);
+        add(scrollPane, BorderLayout.CENTER);
+        add(southContainer, BorderLayout.SOUTH);
+    }
+
+    // ---------------------------------------------------------
+    // 1. PANEL SUPERIOR (HEADER, STATS, FILTROS)
+    // ---------------------------------------------------------
+    private JPanel crearPanelSuperior() {
         JPanel topPanel = new JPanel();
         topPanel.setLayout(new BoxLayout(topPanel, BoxLayout.Y_AXIS));
         topPanel.setOpaque(false);
         
-        // Header con icono y título
+        topPanel.add(crearHeaderCard());
+        topPanel.add(crearPanelFiltros());
+        return topPanel;
+    }
+
+    private UITheme.RoundedPanel crearHeaderCard() {
         UITheme.RoundedPanel headerCard = new UITheme.RoundedPanel(20, UITheme.BG_CARD, true);
         headerCard.setLayout(new BorderLayout(20, 0));
         headerCard.setBorder(new EmptyBorder(20, 24, 20, 24));
         headerCard.setAlignmentX(Component.LEFT_ALIGNMENT);
         headerCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
         
-        // Icono grande
         JLabel iconLabel = new JLabel(UITheme.ICON_HISTORY);
         iconLabel.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 42));
         
-        // Info del título
         JPanel titleInfo = new JPanel();
         titleInfo.setLayout(new BoxLayout(titleInfo, BoxLayout.Y_AXIS));
         titleInfo.setOpaque(false);
@@ -139,22 +154,21 @@ public class HistoryPanel extends JPanel {
         titleInfo.add(Box.createRigidArea(new Dimension(0, 4)));
         titleInfo.add(subtitleLabel);
         
-        // Estadísticas
         JPanel statsPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 20, 0));
         statsPanel.setOpaque(false);
         
-        // Total de transacciones
         lblTotalTransactions = new JLabel("0");
         lblTotalTransactions.setFont(UITheme.FONT_MONEY_SMALL);
         lblTotalTransactions.setForeground(UITheme.PRIMARY);
-        JPanel statCard = createStatCard("Total Transacciones", lblTotalTransactions);
-        statsPanel.add(statCard);
+        statsPanel.add(createStatCard("Total Transacciones", lblTotalTransactions));
         
         headerCard.add(iconLabel, BorderLayout.WEST);
         headerCard.add(titleInfo, BorderLayout.CENTER);
         headerCard.add(statsPanel, BorderLayout.EAST);
-        
-        // Panel de filtros
+        return headerCard;
+    }
+
+    private JPanel crearPanelFiltros() {
         filterPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         filterPanel.setOpaque(false);
         filterPanel.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -165,7 +179,7 @@ public class HistoryPanel extends JPanel {
         filterLabel.setForeground(UITheme.TEXT_SECONDARY);
         filterPanel.add(filterLabel);
         
-        String[] filters = {"TODOS", "TRANSFERENCIA", "DEPOSITO", "RETIRO", "PAGO_SERVICIO", "RECARGA"};
+        String[] filters = {FILTRO_TODOS, "TRANSFERENCIA", "DEPOSITO", "RETIRO", "PAGO_SERVICIO", "RECARGA"};
         String[] filterLabels = {"Todos", "Transferencias", "Depósitos", "Retiros", "Pagos", "Recargas"};
         Color[] filterColors = {UITheme.PRIMARY, UITheme.ACCENT_CYAN, UITheme.SUCCESS, UITheme.ACCENT_ORANGE, UITheme.ACCENT_PINK, UITheme.SECONDARY};
         
@@ -177,13 +191,13 @@ public class HistoryPanel extends JPanel {
             }
             filterPanel.add(filterBtn);
         }
-        
-        topPanel.add(headerCard);
-        topPanel.add(filterPanel);
-        
-        // ---------------------------------------------------------
-        // 2. TABLA DE TRANSACCIONES
-        // ---------------------------------------------------------
+        return filterPanel;
+    }
+
+    // ---------------------------------------------------------
+    // 2. TABLA DE TRANSACCIONES
+    // ---------------------------------------------------------
+    private JScrollPane crearPanelTabla() {
         String[] columnNames = {"Fecha", "Hora", "Tipo", "Descripción", "Monto", "Estado"};
         tableModel = new DefaultTableModel(columnNames, 0) {
             @Override
@@ -192,7 +206,19 @@ public class HistoryPanel extends JPanel {
             }
         };
         
-        table = new JTable(tableModel) {
+        table = crearTablaConHover(tableModel);
+        configurarEstiloTabla();
+        configurarHeaderTabla();
+        configurarAnchoColumnas();
+        aplicarRenderersTabla();
+        
+        JScrollPane scrollPane = new UITheme.RoundedScrollPane(table);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+        return scrollPane;
+    }
+
+    private JTable crearTablaConHover(DefaultTableModel model) {
+        return new JTable(model) {
             private int hoveredRow = -1;
             
             {
@@ -229,7 +255,9 @@ public class HistoryPanel extends JPanel {
                 return hoveredRow;
             }
         };
-        
+    }
+
+    private void configurarEstiloTabla() {
         table.setFont(UITheme.FONT_BODY);
         table.setRowHeight(50);
         table.setBackground(UITheme.BG_CARD);
@@ -241,8 +269,9 @@ public class HistoryPanel extends JPanel {
         table.setIntercellSpacing(new Dimension(0, 2));
         table.setFocusable(false);
         table.setRowSelectionAllowed(true);
-        
-        // Header de la tabla
+    }
+
+    private void configurarHeaderTabla() {
         JTableHeader header = table.getTableHeader();
         header.setBackground(UITheme.BG_DARK);
         header.setForeground(UITheme.TEXT_SECONDARY);
@@ -251,7 +280,6 @@ public class HistoryPanel extends JPanel {
         header.setBorder(BorderFactory.createMatteBorder(0, 0, 2, 0, UITheme.PRIMARY));
         header.setReorderingAllowed(false);
         
-        // Renderer para header
         DefaultTableCellRenderer headerRenderer = new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
@@ -269,29 +297,44 @@ public class HistoryPanel extends JPanel {
         for (int i = 0; i < table.getColumnCount(); i++) {
             table.getColumnModel().getColumn(i).setHeaderRenderer(headerRenderer);
         }
-        
-        // Ajustar ancho de columnas
+    }
+
+    private void configurarAnchoColumnas() {
         table.getColumnModel().getColumn(0).setPreferredWidth(100);
         table.getColumnModel().getColumn(1).setPreferredWidth(80);
         table.getColumnModel().getColumn(2).setPreferredWidth(160);
         table.getColumnModel().getColumn(3).setPreferredWidth(280);
         table.getColumnModel().getColumn(4).setPreferredWidth(130);
         table.getColumnModel().getColumn(5).setPreferredWidth(100);
+    }
+
+    private void aplicarRenderersTabla() {
+        DefaultTableCellRenderer defaultRenderer = crearDefaultRenderer();
+        DefaultTableCellRenderer tipoRenderer = crearTipoRenderer();
+        DefaultTableCellRenderer montoRenderer = crearMontoRenderer(defaultRenderer);
+        DefaultTableCellRenderer estadoRenderer = crearEstadoRenderer();
         
-        // Renderer para celdas normales con hover
-        DefaultTableCellRenderer defaultRenderer = new DefaultTableCellRenderer() {
+        for (int i = 0; i < table.getColumnCount(); i++) {
+            if (i == 2) {
+                table.getColumnModel().getColumn(i).setCellRenderer(tipoRenderer);
+            } else if (i == 4) {
+                table.getColumnModel().getColumn(i).setCellRenderer(montoRenderer);
+            } else if (i == 5) {
+                table.getColumnModel().getColumn(i).setCellRenderer(estadoRenderer);
+            } else {
+                table.getColumnModel().getColumn(i).setCellRenderer(defaultRenderer);
+            }
+        }
+    }
+
+    private DefaultTableCellRenderer crearDefaultRenderer() {
+        return new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
                     boolean isSelected, boolean hasFocus, int row, int column) {
                 JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, false, row, column);
-                
                 Color rowColor = row % 2 == 0 ? UITheme.BG_CARD : new Color(37, 50, 69);
-                
-                if (isSelected) {
-                    label.setBackground(table.getSelectionBackground());
-                } else {
-                    label.setBackground(rowColor);
-                }
+                label.setBackground(isSelected ? table.getSelectionBackground() : rowColor);
                 label.setForeground(UITheme.TEXT_PRIMARY);
                 
                 if (column == 3 && value != null) {
@@ -309,17 +352,16 @@ public class HistoryPanel extends JPanel {
                 label.setFont(UITheme.FONT_BODY);
                 label.setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));
                 label.setOpaque(true);
-                
                 return label;
             }
         };
-        
-        // Renderer para tipo con badge de color
-        DefaultTableCellRenderer tipoRenderer = new DefaultTableCellRenderer() {
+    }
+
+    private DefaultTableCellRenderer crearTipoRenderer() {
+        return new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
                     boolean isSelected, boolean hasFocus, int row, int column) {
-                
                 JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
                 Color rowColor = row % 2 == 0 ? UITheme.BG_CARD : new Color(37, 50, 69);
                 panel.setBackground(isSelected ? table.getSelectionBackground() : rowColor);
@@ -328,36 +370,19 @@ public class HistoryPanel extends JPanel {
                 if (value != null) {
                     String tipo = value.toString();
                     Color badgeColor = getBadgeColor(tipo);
-                    
-                    JLabel badge = new JLabel(tipo) {
-                        @Override
-                        protected void paintComponent(Graphics g) {
-                            Graphics2D g2 = (Graphics2D) g.create();
-                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                            g2.setColor(new Color(badgeColor.getRed(), badgeColor.getGreen(), badgeColor.getBlue(), 35));
-                            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
-                            g2.dispose();
-                            super.paintComponent(g);
-                        }
-                    };
-                    badge.setFont(UITheme.FONT_SMALL_BOLD);
-                    badge.setForeground(badgeColor);
-                    badge.setBorder(new EmptyBorder(6, 12, 6, 12));
-                    badge.setOpaque(false);
-                    panel.add(badge);
+                    panel.add(crearBadgeLabel(tipo, badgeColor, UITheme.FONT_SMALL_BOLD, 35, 16, new EmptyBorder(6, 12, 6, 12)));
                 }
-                
                 return panel;
             }
         };
-        
-        // Renderer para monto
-        DefaultTableCellRenderer montoRenderer = new DefaultTableCellRenderer() {
+    }
+
+    private DefaultTableCellRenderer crearMontoRenderer(DefaultTableCellRenderer defaultRenderer) {
+        return new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
                     boolean isSelected, boolean hasFocus, int row, int column) {
                 Component c = defaultRenderer.getTableCellRendererComponent(table, value, isSelected, false, row, column);
-                
                 if (value != null) {
                     String montoStr = value.toString();
                     if (montoStr.startsWith("+")) {
@@ -368,21 +393,19 @@ public class HistoryPanel extends JPanel {
                         c.setForeground(UITheme.TEXT_PRIMARY);
                     }
                 }
-                
-                ((JLabel)c).setHorizontalAlignment(SwingConstants.RIGHT);
-                ((JLabel)c).setFont(UITheme.FONT_BODY_BOLD);
-                ((JLabel)c).setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));
-                
+                ((JLabel) c).setHorizontalAlignment(SwingConstants.RIGHT);
+                ((JLabel) c).setFont(UITheme.FONT_BODY_BOLD);
+                ((JLabel) c).setBorder(BorderFactory.createEmptyBorder(0, 14, 0, 14));
                 return c;
             }
         };
-        
-        // Renderer para estado con badge
-        DefaultTableCellRenderer estadoRenderer = new DefaultTableCellRenderer() {
+    }
+
+    private DefaultTableCellRenderer crearEstadoRenderer() {
+        return new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable table, Object value,
                     boolean isSelected, boolean hasFocus, int row, int column) {
-                
                 JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
                 Color rowColor = row % 2 == 0 ? UITheme.BG_CARD : new Color(37, 50, 69);
                 panel.setBackground(isSelected ? table.getSelectionBackground() : rowColor);
@@ -390,83 +413,63 @@ public class HistoryPanel extends JPanel {
                 
                 if (value != null) {
                     String estado = value.toString();
-                    Color statusColor = estado.equals("EXITOSA") ? UITheme.SUCCESS : UITheme.TEXT_MUTED;
-                    String icon = estado.equals("EXITOSA") ? "✓ " : "○ ";
-                    
-                    JLabel badge = new JLabel(icon + estado) {
-                        @Override
-                        protected void paintComponent(Graphics g) {
-                            Graphics2D g2 = (Graphics2D) g.create();
-                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                            g2.setColor(new Color(statusColor.getRed(), statusColor.getGreen(), statusColor.getBlue(), 25));
-                            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
-                            g2.dispose();
-                            super.paintComponent(g);
-                        }
-                    };
-                    badge.setFont(UITheme.FONT_CAPTION);
-                    badge.setForeground(statusColor);
-                    badge.setBorder(new EmptyBorder(4, 10, 4, 10));
-                    badge.setOpaque(false);
-                    panel.add(badge);
+                    boolean exitosa = estado.equals("EXITOSA");
+                    Color statusColor = exitosa ? UITheme.SUCCESS : UITheme.TEXT_MUTED;
+                    String icon = exitosa ? "✓ " : "○ ";
+                    panel.add(crearBadgeLabel(icon + estado, statusColor, UITheme.FONT_CAPTION, 25, 14, new EmptyBorder(4, 10, 4, 10)));
                 }
-                
                 return panel;
             }
         };
-        
-        // Aplicar renderers
-        for (int i = 0; i < table.getColumnCount(); i++) {
-            if (i == 2) {
-                table.getColumnModel().getColumn(i).setCellRenderer(tipoRenderer);
-            } else if (i == 4) {
-                table.getColumnModel().getColumn(i).setCellRenderer(montoRenderer);
-            } else if (i == 5) {
-                table.getColumnModel().getColumn(i).setCellRenderer(estadoRenderer);
-            } else {
-                table.getColumnModel().getColumn(i).setCellRenderer(defaultRenderer);
+    }
+
+    private JLabel crearBadgeLabel(String texto, Color color, Font font, int alpha, int radius, EmptyBorder border) {
+        JLabel badge = new JLabel(texto) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), radius, radius);
+                g2.dispose();
+                super.paintComponent(g);
             }
-        }
-        
-        JScrollPane scrollPane = new UITheme.RoundedScrollPane(table);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
-        
-        // ---------------------------------------------------------
-        // 3. PANEL INFERIOR: GRÁFICO + BOTÓN VOLVER (INTEGRACIÓN)
-        // ---------------------------------------------------------
+        };
+        badge.setFont(font);
+        badge.setForeground(color);
+        badge.setBorder(border);
+        badge.setOpaque(false);
+        return badge;
+    }
+
+    // ---------------------------------------------------------
+    // 3. PANEL INFERIOR: GRÁFICO + BOTÓN VOLVER (INTEGRACIÓN)
+    // ---------------------------------------------------------
+    private JPanel crearPanelInferior() {
         JPanel southContainer = new JPanel();
         southContainer.setLayout(new BoxLayout(southContainer, BoxLayout.Y_AXIS));
         southContainer.setOpaque(false);
         
-        // --- Contenedor para el Gráfico ---
         chartPanelContainer = new JPanel(new BorderLayout());
         chartPanelContainer.setOpaque(false);
-        // El contenido real del gráfico se insertará en actualizarGrafico()
         
-        // --- Panel de Botones (Volver a la izquierda, Exportar a la derecha) ---
         JPanel bottomBtnPanel = new JPanel(new BorderLayout());
         bottomBtnPanel.setOpaque(false);
         bottomBtnPanel.setBorder(new EmptyBorder(10, 0, 0, 0));
         
-        // Botón Volver (izquierda)
         JButton btnCerrar = UITheme.createSecondaryButton("Volver al Inicio", null);
         btnCerrar.addActionListener(e -> dashboard.mostrarDashboardHome());
         
-        // Botón Exportar PDF (derecha) - con color distintivo
         JButton btnExportarPDF = createExportButton();
         btnExportarPDF.addActionListener(e -> exportarPDF());
         
         bottomBtnPanel.add(btnCerrar, BorderLayout.WEST);
         bottomBtnPanel.add(btnExportarPDF, BorderLayout.EAST);
         
-        // Agregamos todo al contenedor sur
         southContainer.add(chartPanelContainer);
         southContainer.add(Box.createVerticalStrut(15));
         southContainer.add(bottomBtnPanel);
-        
-        add(topPanel, BorderLayout.NORTH);
-        add(scrollPane, BorderLayout.CENTER);
-        add(southContainer, BorderLayout.SOUTH);
+        return southContainer;
     }
     
     // --------------------------------------------------------------------------------
@@ -476,18 +479,14 @@ public class HistoryPanel extends JPanel {
     private void cargarHistorial() {
         try {
             tableModel.setRowCount(0);
-            // Obtenemos los datos una sola vez
             allTransactions = transactionDAO.obtenerPorCuenta(cuenta.getId(), 50);
             
             if (allTransactions == null) {
                 allTransactions = new ArrayList<>();
             }
             
-            // 1. Llenar Tabla
             aplicarDatosATabla(allTransactions);
             lblTotalTransactions.setText(String.valueOf(allTransactions.size()));
-            
-            // 2. Llenar Gráfico (Usando los mismos datos)
             actualizarGrafico(allTransactions);
             
             System.out.println("✅ Historial cargado: " + allTransactions.size() + " transacciones");
@@ -499,7 +498,6 @@ public class HistoryPanel extends JPanel {
         }
     }
     
-    // Método extraído para reutilizarlo en el filtro
     private void aplicarDatosATabla(List<Transaction> lista) {
         DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -533,11 +531,9 @@ public class HistoryPanel extends JPanel {
         try {
             dataset.clear();
             
-            // Usamos TreeMap para que las fechas se ordenen automáticamente
             Map<LocalDate, Double> ingresos = new TreeMap<>();
             Map<LocalDate, Double> egresos = new TreeMap<>();
             
-            // Procesar transacciones para el gráfico
             if (transacciones != null) {
                 for (Transaction t : transacciones) {
                     if (t.getFechaTransaccion() == null || t.getMonto() == null) continue;
@@ -557,7 +553,6 @@ public class HistoryPanel extends JPanel {
             
             DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM");
             
-            // Llenamos el dataset (JFreeChart)
             for (LocalDate f : ingresos.keySet()) {
                  dataset.addValue(ingresos.get(f), "Ingresos", f.format(fmt));
             }
@@ -565,40 +560,34 @@ public class HistoryPanel extends JPanel {
                  dataset.addValue(egresos.get(f), "Egresos", f.format(fmt));
             }
 
-            // Crear el gráfico
             JFreeChart chart = ChartFactory.createBarChart(
-                null,       // Sin título (lo ponemos en el panel)
-                "Fecha",    // Eje X
-                "Monto",    // Eje Y
+                null,
+                "Fecha",
+                "Monto",
                 dataset
             );
             
-            // Estilizar el gráfico para que coincida con UITheme
-            chart.setBackgroundPaint(null); // Transparente para ver el fondo de la tarjeta
+            chart.setBackgroundPaint(null);
             
             CategoryPlot plot = chart.getCategoryPlot();
             plot.setBackgroundPaint(UITheme.BG_CARD); 
             plot.setOutlineVisible(false);
             plot.setRangeGridlinePaint(UITheme.TEXT_SECONDARY);
             
-            // Estilo de los ejes
             plot.getDomainAxis().setTickLabelPaint(UITheme.TEXT_SECONDARY);
             plot.getDomainAxis().setLabelPaint(UITheme.TEXT_PRIMARY);
             plot.getRangeAxis().setTickLabelPaint(UITheme.TEXT_SECONDARY);
             plot.getRangeAxis().setLabelPaint(UITheme.TEXT_PRIMARY);
             
-            // Colores de las barras
             BarRenderer renderer = (BarRenderer) plot.getRenderer();
-            renderer.setSeriesPaint(0, UITheme.SUCCESS); // Serie 0: Ingresos (Verde)
-            renderer.setSeriesPaint(1, UITheme.ERROR);   // Serie 1: Egresos (Rojo)
+            renderer.setSeriesPaint(0, UITheme.SUCCESS);
+            renderer.setSeriesPaint(1, UITheme.ERROR);
             renderer.setDrawBarOutline(false);
             
-            // Crear el Panel del gráfico
             ChartPanel cp = new ChartPanel(chart);
             cp.setOpaque(false);
-            cp.setPreferredSize(new Dimension(0, 220)); // Altura fija
+            cp.setPreferredSize(new Dimension(0, 220));
             
-            // Envolver en un panel redondeado (Estilo Tarjeta)
             UITheme.RoundedPanel chartCard = new UITheme.RoundedPanel(20, UITheme.BG_CARD, true);
             chartCard.setLayout(new BorderLayout());
             chartCard.setBorder(new EmptyBorder(15, 15, 15, 15));
@@ -611,7 +600,6 @@ public class HistoryPanel extends JPanel {
             chartCard.add(titleChart, BorderLayout.NORTH);
             chartCard.add(cp, BorderLayout.CENTER);
             
-            // Actualizar la interfaz
             chartPanelContainer.removeAll();
             chartPanelContainer.add(chartCard, BorderLayout.CENTER);
             chartPanelContainer.revalidate();
@@ -712,7 +700,7 @@ public class HistoryPanel extends JPanel {
         };
         
         btn.setFont(UITheme.FONT_SMALL_BOLD);
-        btn.setForeground(filterType.equals("TODOS") ? Color.WHITE : UITheme.TEXT_SECONDARY);
+        btn.setForeground(filterType.equals(FILTRO_TODOS) ? Color.WHITE : UITheme.TEXT_SECONDARY);
         btn.setContentAreaFilled(false);
         btn.setBorderPainted(false);
         btn.setFocusPainted(false);
@@ -742,7 +730,7 @@ public class HistoryPanel extends JPanel {
     
     private boolean isFilterActive(String buttonText) {
         return switch (currentFilter) {
-            case "TODOS" -> buttonText.equals("Todos");
+            case FILTRO_TODOS -> buttonText.equals("Todos");
             case "TRANSFERENCIA" -> buttonText.equals("Transferencias");
             case "DEPOSITO" -> buttonText.equals("Depósitos");
             case "RETIRO" -> buttonText.equals("Retiros");
@@ -759,7 +747,7 @@ public class HistoryPanel extends JPanel {
         List<Transaction> filteredList = new ArrayList<>();
         
         for (Transaction t : allTransactions) {
-            if (currentFilter.equals("TODOS")) {
+            if (currentFilter.equals(FILTRO_TODOS)) {
                 filteredList.add(t);
             } else if (t.getTipoTransaccion().toString().equals(currentFilter)) {
                 filteredList.add(t);
@@ -768,9 +756,6 @@ public class HistoryPanel extends JPanel {
         
         aplicarDatosATabla(filteredList);
         lblTotalTransactions.setText(String.valueOf(filteredList.size()));
-        
-        // Si quisieras que el gráfico también se filtre, descomenta esto:
-        // actualizarGrafico(filteredList);
     }
     
     private Color getBadgeColor(String tipo) {
@@ -835,9 +820,8 @@ public class HistoryPanel extends JPanel {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 
-                // Color rojo/naranja para distinguirlo
-                Color baseColor = new Color(220, 38, 38); // Rojo
-                Color hoverColor = new Color(185, 28, 28); // Rojo más oscuro
+                Color baseColor = new Color(220, 38, 38);
+                Color hoverColor = new Color(185, 28, 28);
                 
                 Color bgColor = new Color(
                     (int)(baseColor.getRed() + (hoverColor.getRed() - baseColor.getRed()) * hoverProgress),
@@ -874,7 +858,6 @@ public class HistoryPanel extends JPanel {
             return;
         }
         
-        // Selector de archivo
         JFileChooser fileChooser = new JFileChooser();
         fileChooser.setDialogTitle("Guardar Historial como PDF");
         fileChooser.setSelectedFile(new java.io.File("Historial_" + cuenta.getNumeroCuenta() + ".pdf"));
@@ -885,12 +868,10 @@ public class HistoryPanel extends JPanel {
         if (result == JFileChooser.APPROVE_OPTION) {
             String rutaArchivo = fileChooser.getSelectedFile().getAbsolutePath();
             
-            // Asegurar extensión .pdf
             if (!rutaArchivo.toLowerCase().endsWith(".pdf")) {
                 rutaArchivo += ".pdf";
             }
             
-            // Exportar
             boolean exito = PDFExporter.exportarHistorial(allTransactions, cuenta, rutaArchivo);
             
             if (exito) {
