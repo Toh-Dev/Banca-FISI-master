@@ -139,6 +139,17 @@ public class DashboardFrame extends JFrame {
     }
 
     private JPanel createLeftMenu() {
+        JPanel left = createGradientPanel();
+        left.add(createMenuHeader());
+        // AUMENTÉ ESTE ESPACIO DE 5 A 20
+        left.add(Box.createVerticalStrut(20));
+        left.add(createMenuNavigation());
+        left.add(Box.createVerticalGlue());
+        left.add(createLogoutSection());
+        return left;
+    }
+
+    private JPanel createGradientPanel() {
         JPanel left = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -158,16 +169,34 @@ public class DashboardFrame extends JFrame {
         };
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
         left.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, BORDER));
+        return left;
+    }
 
-        // ---------------------------------------------------------
-        // HEADER DEL MENÚ
-        // ---------------------------------------------------------
+    private JPanel createMenuHeader() {
         JPanel headerPanel = new JPanel();
         headerPanel.setLayout(new BoxLayout(headerPanel, BoxLayout.Y_AXIS));
         headerPanel.setOpaque(false);
         headerPanel.setBorder(new EmptyBorder(30, 20, 10, 20)); 
 
-        // 1. Logo (Círculo)
+        JPanel logoPanel = createLogoPanel();
+
+        // 2. Título
+        JLabel lblTitulo = new JLabel("Banca Digital");
+        lblTitulo.setFont(new Font("Segoe UI", Font.BOLD, 22));
+        lblTitulo.setForeground(TEXT_PRIMARY);
+        lblTitulo.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JPanel userRow = createUserRow();
+
+        headerPanel.add(logoPanel);
+        headerPanel.add(Box.createVerticalStrut(2)); 
+        headerPanel.add(lblTitulo);
+        headerPanel.add(Box.createVerticalStrut(12)); 
+        headerPanel.add(userRow);
+        return headerPanel;
+    }
+
+    private JPanel createLogoPanel() {
         JPanel logoPanel = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -208,14 +237,10 @@ public class DashboardFrame extends JFrame {
         logoPanel.setPreferredSize(new Dimension(280, 90)); 
         logoPanel.setMaximumSize(new Dimension(280, 90));
         logoPanel.setAlignmentX(Component.CENTER_ALIGNMENT);
+        return logoPanel;
+    }
 
-        // 2. Título
-        JLabel lblTitulo = new JLabel("Banca Digital");
-        lblTitulo.setFont(new Font("Segoe UI", Font.BOLD, 22));
-        lblTitulo.setForeground(TEXT_PRIMARY);
-        lblTitulo.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        // 3. Usuario
+    private JPanel createUserRow() {
         String initials = getInitials(user.getNombreCompleto());
         JPanel avatarPanel = createAvatar(initials, 34, new Color(255, 255, 255, 30));
         
@@ -228,20 +253,10 @@ public class DashboardFrame extends JFrame {
         lblSubtitulo.setForeground(TEXT_SECONDARY);
         userRow.add(lblSubtitulo);
         userRow.setAlignmentX(Component.CENTER_ALIGNMENT);
+        return userRow;
+    }
 
-        headerPanel.add(logoPanel);
-        headerPanel.add(Box.createVerticalStrut(2)); 
-        headerPanel.add(lblTitulo);
-        headerPanel.add(Box.createVerticalStrut(12)); 
-        headerPanel.add(userRow);
-
-        left.add(headerPanel);
-        // AUMENTÉ ESTE ESPACIO DE 5 A 20
-        left.add(Box.createVerticalStrut(20));
-
-        // ---------------------------------------------------------
-        // MENÚ DE NAVEGACIÓN
-        // ---------------------------------------------------------
+    private JPanel createMenuNavigation() {
         JPanel menuWrapper = new JPanel();
         menuWrapper.setLayout(new BoxLayout(menuWrapper, BoxLayout.Y_AXIS));
         menuWrapper.setOpaque(false);
@@ -280,16 +295,26 @@ public class DashboardFrame extends JFrame {
         menuWrapper.add(createMenuButton("Nueva Tarjeta", e -> { activeMenu = "Nueva Tarjeta"; mostrarSolicitarTarjeta(); refreshSidebar(); }));
         menuWrapper.add(Box.createVerticalStrut(4));
         menuWrapper.add(createMenuButton("Nueva Cuenta", e -> { activeMenu = "Nueva Cuenta"; mostrarCrearCuenta(); refreshSidebar(); }));
+        return menuWrapper;
+    }
 
-        left.add(menuWrapper);
-        left.add(Box.createVerticalGlue()); 
-
-        // Botón cerrar sesión
+    private JPanel createLogoutSection() {
         JPanel logoutWrapper = new JPanel();
         logoutWrapper.setOpaque(false);
         logoutWrapper.setBorder(new EmptyBorder(10, 12, 20, 12));
         logoutWrapper.setLayout(new BoxLayout(logoutWrapper, BoxLayout.Y_AXIS));
         
+        JPanel separatorLine = createSeparatorLine();
+        JButton btnLogout = createLogoutButton();
+        
+        logoutWrapper.add(separatorLine);
+        logoutWrapper.add(Box.createVerticalStrut(10));
+        logoutWrapper.add(btnLogout);
+        
+        return logoutWrapper;
+    }
+
+    private JPanel createSeparatorLine() {
         JPanel separatorLine = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -306,7 +331,10 @@ public class DashboardFrame extends JFrame {
         };
         separatorLine.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
         separatorLine.setOpaque(false);
-        
+        return separatorLine;
+    }
+
+    private JButton createLogoutButton() {
         JButton btnLogout = new JButton("Cerrar sesión") {
             private float hoverProgress = 0f;
             private Timer hoverTimer;
@@ -366,14 +394,7 @@ public class DashboardFrame extends JFrame {
             dispose();
             new LoginFrame();
         });
-        
-        logoutWrapper.add(separatorLine);
-        logoutWrapper.add(Box.createVerticalStrut(10));
-        logoutWrapper.add(btnLogout);
-        
-        left.add(logoutWrapper);
-
-        return left;
+        return btnLogout;
     }
     
     private void refreshSidebar() {

@@ -396,11 +396,19 @@ public class ProfilePanel extends JPanel {
         item.setAlignmentX(Component.LEFT_ALIGNMENT);
         item.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
         
-        String iconoTarjeta = tarjeta.getTipoTarjeta() == Card.TipoTarjeta.DEBITO ? "🏧" : "💳";
-        Color iconColor = tarjeta.getTipoTarjeta() == Card.TipoTarjeta.DEBITO ? UITheme.ACCENT_CYAN : UITheme.SECONDARY;
-        
+        boolean esDebito = tarjeta.getTipoTarjeta() == Card.TipoTarjeta.DEBITO;
+        String iconoTarjeta = esDebito ? "🏧" : "💳";
+        Color iconColor = esDebito ? UITheme.ACCENT_CYAN : UITheme.SECONDARY;
         JPanel iconPanel = UITheme.createAvatar(iconoTarjeta, 50, iconColor);
         
+        item.add(iconPanel, BorderLayout.WEST);
+        item.add(createTarjetaInfoPanel(tarjeta), BorderLayout.CENTER);
+        item.add(createTarjetaAccionesPanel(tarjeta), BorderLayout.EAST);
+        
+        return item;
+    }
+
+    private JPanel createTarjetaInfoPanel(Card tarjeta) {
         JPanel infoPanel = new JPanel();
         infoPanel.setLayout(new BoxLayout(infoPanel, BoxLayout.Y_AXIS));
         infoPanel.setOpaque(false);
@@ -426,91 +434,117 @@ public class ProfilePanel extends JPanel {
         infoPanel.add(Box.createRigidArea(new Dimension(0, 4)));
         infoPanel.add(lblVencimiento);
         
-        if (tarjeta.getTipoTarjeta() == Card.TipoTarjeta.CREDITO && tarjeta.getLimiteCredito() != null) {
-            JLabel lblLimite = new JLabel("Límite: S/. " + String.format("%.2f", tarjeta.getLimiteCredito()));
-            lblLimite.setFont(UITheme.FONT_SMALL);
-            lblLimite.setForeground(UITheme.TEXT_MUTED);
-            lblLimite.setAlignmentX(Component.LEFT_ALIGNMENT);
-            infoPanel.add(Box.createRigidArea(new Dimension(0, 4)));
-            infoPanel.add(lblLimite);
-        }
+        agregarLimiteCredito(infoPanel, tarjeta);
         
+        return infoPanel;
+    }
+
+    private void agregarLimiteCredito(JPanel infoPanel, Card tarjeta) {
+        if (tarjeta.getTipoTarjeta() != Card.TipoTarjeta.CREDITO || tarjeta.getLimiteCredito() == null) {
+            return;
+        }
+        JLabel lblLimite = new JLabel("Límite: S/. " + String.format("%.2f", tarjeta.getLimiteCredito()));
+        lblLimite.setFont(UITheme.FONT_SMALL);
+        lblLimite.setForeground(UITheme.TEXT_MUTED);
+        lblLimite.setAlignmentX(Component.LEFT_ALIGNMENT);
+        infoPanel.add(Box.createRigidArea(new Dimension(0, 4)));
+        infoPanel.add(lblLimite);
+    }
+
+    private JPanel createTarjetaAccionesPanel(Card tarjeta) {
         JPanel rightPanel = new JPanel();
         rightPanel.setLayout(new BoxLayout(rightPanel, BoxLayout.Y_AXIS));
         rightPanel.setOpaque(false);
         
         String estado = tarjeta.getEstado();
-        Color estadoColor = UITheme.SUCCESS;
-        if (estado.equals("VENCIDA")) {
-            estadoColor = UITheme.ERROR;
-        } else if (estado.equals("BLOQUEADA")) {
-            estadoColor = UITheme.WARNING;
-        }
-        
-        JLabel badgeEstado = UITheme.createBadge(estado, estadoColor);
+        JLabel badgeEstado = UITheme.createBadge(estado, obtenerColorEstado(estado));
         badgeEstado.setAlignmentX(Component.RIGHT_ALIGNMENT);
         
         rightPanel.add(badgeEstado);
         rightPanel.add(Box.createRigidArea(new Dimension(0, 10)));
+        rightPanel.add(createTarjetaBotonesRow(tarjeta));
         
+        return rightPanel;
+    }
+
+    private Color obtenerColorEstado(String estado) {
+        if (estado.equals("VENCIDA")) {
+            return UITheme.ERROR;
+        }
+        if (estado.equals("BLOQUEADA")) {
+            return UITheme.WARNING;
+        }
+        return UITheme.SUCCESS;
+    }
+
+    private JPanel createTarjetaBotonesRow(Card tarjeta) {
         JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 0));
         buttonRow.setOpaque(false);
         buttonRow.setAlignmentX(Component.RIGHT_ALIGNMENT);
-
-        JButton btnVerDetalles = UITheme.createSecondaryButton("Detalles", UITheme.ICON_SECURITY);
-        btnVerDetalles.setPreferredSize(new Dimension(110, 36));
-        btnVerDetalles.addActionListener(e -> {
-            if (solicitarYVerificarPassword()) {
-                showFullCardDetails(tarjeta);
-            } else {
-                 JOptionPane.showMessageDialog(this,
-                    "Contraseña incorrecta. Acceso denegado.",
-                    "Error de Seguridad", JOptionPane.ERROR_MESSAGE);
-            }
-        });
-        buttonRow.add(btnVerDetalles);
-
+        
+        buttonRow.add(createBotonDetalles(tarjeta));
         if (!tarjeta.estaVencida()) {
-            String btnText = tarjeta.isActiva() ? "Bloquear" : "Desbloquear";
-            String btnIcon = tarjeta.isActiva() ? "🔒" : "🔓";
-            JButton btnBloquear = UITheme.createSecondaryButton(btnText, btnIcon);
-            btnBloquear.setPreferredSize(new Dimension(130, 36));
-            btnBloquear.addActionListener(e -> {
-                if (!solicitarYVerificarPassword()) {
-                    JOptionPane.showMessageDialog(this,
-                        "Contraseña incorrecta. La operación fue cancelada.",
-                        "Error de Seguridad", JOptionPane.ERROR_MESSAGE);
-                    return; 
-                }
-                
-                int confirm = JOptionPane.showConfirmDialog(this,
-                    "¿Desea " + (tarjeta.isActiva() ? "bloquear" : "desbloquear") + " esta tarjeta?",
-                    "Confirmar", JOptionPane.YES_NO_OPTION);
-                
-                if (confirm == JOptionPane.YES_OPTION) {
-                    boolean nuevoEstado = !tarjeta.isActiva();
-                    if (cardDAO.cambiarEstadoTarjeta(tarjeta.getId(), nuevoEstado)) {
-                        JOptionPane.showMessageDialog(this,
-                            "Tarjeta " + (nuevoEstado ? "desbloqueada" : "bloqueada") + " exitosamente",
-                            "Éxito", JOptionPane.INFORMATION_MESSAGE);
-                        dashboard.mostrarPerfil();
-                    } else {
-                        JOptionPane.showMessageDialog(this,
-                            "Error al cambiar el estado de la tarjeta",
-                            "Error", JOptionPane.ERROR_MESSAGE);
-                    }
-                }
-            });
-            buttonRow.add(btnBloquear);
+            buttonRow.add(createBotonBloquear(tarjeta));
         }
         
-        rightPanel.add(buttonRow);
+        return buttonRow;
+    }
+
+    private JButton createBotonDetalles(Card tarjeta) {
+        JButton btnVerDetalles = UITheme.createSecondaryButton("Detalles", UITheme.ICON_SECURITY);
+        btnVerDetalles.setPreferredSize(new Dimension(110, 36));
+        btnVerDetalles.addActionListener(e -> verDetallesTarjeta(tarjeta));
+        return btnVerDetalles;
+    }
+
+    private void verDetallesTarjeta(Card tarjeta) {
+        if (solicitarYVerificarPassword()) {
+            showFullCardDetails(tarjeta);
+            return;
+        }
+        JOptionPane.showMessageDialog(this,
+            "Contraseña incorrecta. Acceso denegado.",
+            "Error de Seguridad", JOptionPane.ERROR_MESSAGE);
+    }
+
+    private JButton createBotonBloquear(Card tarjeta) {
+        String btnText = tarjeta.isActiva() ? "Bloquear" : "Desbloquear";
+        String btnIcon = tarjeta.isActiva() ? "🔒" : "🔓";
+        JButton btnBloquear = UITheme.createSecondaryButton(btnText, btnIcon);
+        btnBloquear.setPreferredSize(new Dimension(130, 36));
+        btnBloquear.addActionListener(e -> confirmarCambioEstado(tarjeta));
+        return btnBloquear;
+    }
+
+    private void confirmarCambioEstado(Card tarjeta) {
+        if (!solicitarYVerificarPassword()) {
+            JOptionPane.showMessageDialog(this,
+                "Contraseña incorrecta. La operación fue cancelada.",
+                "Error de Seguridad", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
         
-        item.add(iconPanel, BorderLayout.WEST);
-        item.add(infoPanel, BorderLayout.CENTER);
-        item.add(rightPanel, BorderLayout.EAST);
+        int confirm = JOptionPane.showConfirmDialog(this,
+            "¿Desea " + (tarjeta.isActiva() ? "bloquear" : "desbloquear") + " esta tarjeta?",
+            "Confirmar", JOptionPane.YES_NO_OPTION);
         
-        return item;
+        if (confirm == JOptionPane.YES_OPTION) {
+            aplicarCambioEstado(tarjeta);
+        }
+    }
+
+    private void aplicarCambioEstado(Card tarjeta) {
+        boolean nuevoEstado = !tarjeta.isActiva();
+        if (!cardDAO.cambiarEstadoTarjeta(tarjeta.getId(), nuevoEstado)) {
+            JOptionPane.showMessageDialog(this,
+                "Error al cambiar el estado de la tarjeta",
+                "Error", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        JOptionPane.showMessageDialog(this,
+            "Tarjeta " + (nuevoEstado ? "desbloqueada" : "bloqueada") + " exitosamente",
+            "Éxito", JOptionPane.INFORMATION_MESSAGE);
+        dashboard.mostrarPerfil();
     }
 
     private boolean solicitarYVerificarPassword() {
